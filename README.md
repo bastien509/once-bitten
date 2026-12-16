@@ -53,6 +53,10 @@ npm test
 .\scripts\forge.ps1 install --product jira --site <your-site>.atlassian.net
 ```
 
+## Privacy and terms
+
+[Privacy policy](PRIVACY.md) · [Terms of use](TERMS.md)
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
