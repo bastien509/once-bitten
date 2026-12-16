@@ -24,6 +24,10 @@ Built on Atlassian Forge for Codegeist 2026.
 
 Teams can **accept a risk** or **hold a release**, with a written reason. ShipSure records who decided, when and at what score. If the facts change after the decision (a new blocker, more late work), the decision is marked out of date and the verdict goes back to what the evidence says.
 
+## Ask Rovo in Jira
+
+ShipSure adds a **Rovo agent**. In Rovo chat, ask "Is release v2.4 safe to ship?" and it answers with the verdict, the score and every reason, using the same checks as the ShipSure page. It can explain a component's history and, when someone asks it to, record an accept-risk or hold decision with their reason.
+
 ## Ask from your coding agent (Atlassian MCP)
 
 ShipSure exposes its checks as tools on the Atlassian MCP server through the `rovo:mcp` module:
@@ -40,7 +44,7 @@ Developers can ask "is v2.4 safe to ship?" from Claude Code, Cursor or any MCP c
 - **Forge, UI Kit** project page in Jira (`jira:projectPage`)
 - **Forge resolvers** read Jira as the signed-in user (`asUser`), so people only see what Jira already shows them
 - **Forge KVS** stores decisions, the decision log and the daily score trend
-- **`rovo:mcp` + `action`** modules for the MCP tools
+- **`rovo:agent`, `rovo:mcp` and `action`** modules: one set of actions serves both the Rovo agent and the MCP tools
 - A pure, fully unit-tested scoring engine (`src/engine`)
 - No outside servers and no data leaves Atlassian
 
