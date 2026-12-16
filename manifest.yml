@@ -85,6 +85,21 @@ modules:
           type: string
           required: true
           description: Why the team made this decision, in at least 10 characters.
+  rovo:agent:
+    - key: shipsure-agent
+      name: ShipSure
+      description: Checks whether a Jira release is safe to ship, with the evidence behind every verdict, and records the team's decision.
+      prompt: resource:prompts;agent.txt
+      conversationStarters:
+        - Is our next release safe to ship?
+        - What is blocking release v2.4?
+        - What happened after past releases that touched Payments?
+        - Which upcoming releases are on hold?
+      actions:
+        - list-releases
+        - get-release-readiness
+        - explain-component-history
+        - record-release-decision
   rovo:mcp:
     - key: shipsure-mcp
       name: ShipSure
@@ -107,6 +122,8 @@ modules:
 resources:
   - key: main
     path: src/frontend/index.jsx
+  - key: prompts
+    path: prompts
 app:
   rovo:
     tag: shipsure
