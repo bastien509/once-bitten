@@ -22,6 +22,27 @@ async function issuesIn(versionId, doneStatusIds) {
   return raw.map((r) => normalizeIssue(r, { versionId, doneStatusIds }));
 }
 
+/**
+ * Pull requests and builds behind a release, from Jira's development information
+ * (Bitbucket, GitHub, GitLab and CI tools connected to Jira). Uses documented JQL fields,
+ * so it needs no extra scope. Returns null when Jira cannot answer these queries.
+ */
+async function devInfo(versionId) {
+  const base = `fixVersion = ${versionIdJql(versionId)}`;
+  const keys = async (jql) => (await search(`${base} AND ${jql}`, ['status'], { limit: 200 })).map((i) => i.key);
+  try {
+    const linked = await keys('(development[commits].all > 0 OR development[pullrequests].all > 0 OR development[builds].failing > 0)');
+    if (!linked.length) return { linked: [], openPullRequests: [], failingBuilds: [] };
+    const [openPullRequests, failingBuilds] = await Promise.all([
+      keys('development[pullrequests].open > 0'),
+      keys('development[builds].failing > 0'),
+    ]);
+    return { linked, openPullRequests, failingBuilds };
+  } catch {
+    return null; // development fields are not available on this site
+  }
+}
+
 /** What happened after each recent past release: which components shipped, and which bugs followed it. */
 async function loadHistory(projectKey, past) {
   const recent = past.slice(0, DEFAULTS.historyReleases);
@@ -74,8 +95,8 @@ export async function listReleases(projectKey) {
   const ctx = await projectContext(projectKey);
   const history = await loadHistory(ctx.key, ctx.past);
   const releases = await Promise.all(ctx.upcoming.slice(0, MAX_UPCOMING).map(async (v) => {
-    const issues = await issuesIn(v.id, ctx.doneStatusIds);
-    return decorate(assessRelease({ release: v, issues, history }));
+    const [issues, dev] = await Promise.all([issuesIn(v.id, ctx.doneStatusIds), devInfo(v.id)]);
+    return decorate(assessRelease({ release: v, issues, history, dev }));
   }));
   return {
     projectKey: ctx.key,
@@ -91,8 +112,8 @@ export async function getRelease(projectKey, ref) {
   const v = findVersion(ctx.versions, ref);
   if (!v) throw new Error(`There is no release called "${ref}" in ${ctx.key}.`);
   const pastBefore = ctx.past.filter((p) => String(p.id) !== String(v.id));
-  const [issues, history] = await Promise.all([issuesIn(v.id, ctx.doneStatusIds), loadHistory(ctx.key, pastBefore)]);
-  const assessment = await decorate(assessRelease({ release: v, issues, history }));
+  const [issues, history, dev] = await Promise.all([issuesIn(v.id, ctx.doneStatusIds), loadHistory(ctx.key, pastBefore), devInfo(v.id)]);
+  const assessment = await decorate(assessRelease({ release: v, issues, history, dev }));
   return { projectKey: ctx.key, ...assessment, issues: issues.map((i) => ({ key: i.key, summary: i.summary, statusName: i.statusName, done: i.done, priority: i.priority, assigneeName: i.assigneeName, components: i.components })) };
 }
 

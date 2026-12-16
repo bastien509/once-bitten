@@ -231,3 +231,48 @@ test('history marks bugs that are already planned in an upcoming release', () =>
     [{ key: 'B-9', components: ['Payments'], created: '2026-12-15T10:00:00Z', affects: [], plannedIn: ['v2.4'] }], 14);
   assert.deepEqual(componentMemory(h, 'Payments').releases[0].bugs, [{ key: 'B-9', summary: undefined, alreadyPlannedIn: ['v2.4'] }]);
 });
+
+test('code check: no development data is information only, so the score does not change', () => {
+  const issues = [issue('A-1'), issue('A-2')];
+  const none = assessRelease({ release, issues, dev: null, now: NOW });
+  assert.equal(byId(none, 'code').severity, 'info');
+  assert.equal(none.score, 100);
+  const empty = assessRelease({ release, issues, dev: { linked: [], openPullRequests: [], failingBuilds: [] }, now: NOW });
+  assert.equal(byId(empty, 'code').severity, 'info');
+  assert.match(byId(empty, 'code').title, /No code linked/);
+  assert.equal(empty.score, 100);
+});
+
+test('code check: done work with an open pull request and failing builds are risks', () => {
+  const issues = [issue('A-1'), issue('A-2', { done: false, statusName: 'In Review' }), issue('A-3')];
+  const dev = { linked: ['A-1', 'A-2', 'A-3'], openPullRequests: ['A-1', 'A-2'], failingBuilds: ['A-3'] };
+  const s = byId(assessRelease({ release, issues, dev, now: NOW }), 'code');
+  assert.equal(s.severity, 'risk');
+  assert.deepEqual(s.evidence, ['A-1', 'A-3'], 'an open pull request on open work is normal and not flagged');
+  assert.equal(s.points, 11);
+  assert.match(s.title, /1 done item with open pull requests, 1 item with failing builds/);
+  assert.match(s.detail, /A-1 is marked done but still has an open pull request/);
+});
+
+test('code check: linked code with nothing wrong passes, and keys outside the release are ignored', () => {
+  const issues = [issue('A-1'), issue('A-2')];
+  const dev = { linked: ['A-1', 'Z-9'], openPullRequests: ['Z-9'], failingBuilds: ['Z-9'] };
+  const s = byId(assessRelease({ release, issues, dev, now: NOW }), 'code');
+  assert.equal(s.severity, 'ok');
+  assert.match(s.detail, /1 of 2 items have linked code/);
+});
+
+test('code check points are capped', () => {
+  const issues = Array.from({ length: 8 }, (_, n) => issue(`A-${n}`));
+  const keys = issues.map((i) => i.key);
+  const s = byId(assessRelease({ release, issues, dev: { linked: keys, openPullRequests: keys, failingBuilds: keys }, now: NOW }), 'code');
+  assert.equal(s.points, 25);
+});
+
+test('a decision goes stale when a pull request is reopened on done work', () => {
+  const issues = [issue('A-1'), issue('A-2', { done: false, priority: 'Highest' })];
+  const before = assessRelease({ release, issues, dev: { linked: ['A-1'], openPullRequests: [], failingBuilds: [] }, now: NOW });
+  const d = makeDecision({ kind: 'hold', reason: 'Waiting for the fix in A-2', by: 'u1', assessment: before, now: NOW });
+  const after = assessRelease({ release, issues, dev: { linked: ['A-1'], openPullRequests: ['A-1'], failingBuilds: [] }, now: NOW });
+  assert.equal(withDecision(after, d).decision.stale, true);
+});

@@ -148,6 +148,48 @@ function checkOwnership(issues, o) {
 }
 
 /**
+ * Code behind the work, from Jira's development information (Bitbucket, GitHub, GitLab and CI tools
+ * connected to Jira). dev: { linked: [key], openPullRequests: [key], failingBuilds: [key] }, or null
+ * when Jira could not answer. Keys are issues of this release.
+ */
+function checkCode(issues, dev) {
+  if (!dev) return signal('code', 'Code checks not available', 'info', 0, 'Jira did not return development information for this project, so pull requests and builds were not checked.');
+  const inRelease = new Map(issues.map((i) => [i.key, i]));
+  const linked = (dev.linked || []).filter((k) => inRelease.has(k));
+  if (!linked.length) {
+    return signal('code', 'No code linked to this release yet', 'info', 0, 'Connect Bitbucket, GitHub or GitLab to Jira and put issue keys in branch names and pull requests. ShipSure then checks for unmerged pull requests and failing builds.');
+  }
+  const doneOpenPr = [...new Set(dev.openPullRequests || [])].filter((k) => inRelease.get(k)?.done).sort();
+  const failing = [...new Set(dev.failingBuilds || [])].filter((k) => inRelease.has(k)).sort();
+  const parts = [];
+  let points = 0;
+  if (doneOpenPr.length) {
+    parts.push(`${doneOpenPr.join(', ')} ${doneOpenPr.length === 1 ? 'is' : 'are'} marked done but still ${doneOpenPr.length === 1 ? 'has an open pull request' : 'have open pull requests'}, so the code may not be in the release.`);
+    points += capped(6, doneOpenPr.length, 18);
+  }
+  if (failing.length) {
+    parts.push(`Jira reports failing builds for ${failing.join(', ')}.`);
+    points += capped(5, failing.length, 15);
+  }
+  if (!parts.length) {
+    return signal('code', 'Linked code looks ready', 'ok', 0, `${linked.length} of ${issues.length} items have linked code. No done item has an open pull request and no build is failing.`);
+  }
+  const title = [
+    doneOpenPr.length ? `${plural(doneOpenPr.length, 'done item')} with open pull requests` : null,
+    failing.length ? `${plural(failing.length, 'item')} with failing builds` : null,
+  ].filter(Boolean).join(', ');
+  return signal(
+    'code',
+    title.charAt(0).toUpperCase() + title.slice(1),
+    'risk',
+    Math.min(25, points),
+    parts.join(' '),
+    [...new Set([...doneOpenPr, ...failing])],
+    'Merge or close the open pull requests and get the builds green, or reopen the items they belong to.',
+  );
+}
+
+/**
  * What happened after past releases that touched the same components.
  * history: [{ name, releaseDate, components: [..], bugs: [{ key, summary, components, created }] }]
  */
@@ -229,8 +271,9 @@ export function fingerprint(signals) {
  * release: { id, name, releaseDate, released }
  * issues: normalized issues (see normalize.js)
  * history: past releases with the bugs that followed them
+ * dev: development information from Jira (see checkCode), or null
  */
-export function assessRelease({ release, issues, history = [], now = Date.now(), options = {} }) {
+export function assessRelease({ release, issues, history = [], dev = null, now = Date.now(), options = {} }) {
   const o = { ...DEFAULTS, ...options };
   // The release's own work is judged by the other checks; do not also count it as history.
   const own = new Set(issues.map((i) => i.key));
@@ -243,6 +286,7 @@ export function assessRelease({ release, issues, history = [], now = Date.now(),
     checkLateScope(issues, release, now, o),
     checkReopened(issues),
     checkOwnership(issues, o),
+    checkCode(issues, dev),
     mem.signal,
   ];
   const lost = signals.reduce((n, s) => n + s.points, 0);

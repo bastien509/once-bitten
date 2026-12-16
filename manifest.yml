@@ -25,9 +25,9 @@ modules:
       function: getReadinessTool
       actionVerb: GET
       description: Checks whether a Jira release is safe to ship. Returns the verdict,
-        the score, every reason with the Jira issues behind it, the next step
-        for each, what happened after past releases touching the same
-        components, and any recorded team decision.
+        the score, each reason with its Jira issues and next step (open pull
+        requests and failing builds included), bugs after past releases of the
+        same components, and any team decision.
       inputs:
         projectKey:
           title: Project key

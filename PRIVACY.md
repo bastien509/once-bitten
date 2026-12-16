@@ -11,6 +11,7 @@ ShipSure reads Jira data **as the signed-in person**, so it only ever sees what 
 - The project's releases (fix versions) and their dates.
 - The issues in those releases: summary, type, status, priority, assignee, components, links and change history.
 - Bugs filed in the project after past releases, to build the release memory.
+- Which issues in a release have pull requests, open pull requests or failing builds, from the development information that connected code tools (such as Bitbucket, GitHub or GitLab) already show in Jira. ShipSure reads only these counts per issue, never code.
 
 ShipSure does not change any Jira data.
 

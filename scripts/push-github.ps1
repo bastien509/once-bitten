@@ -10,7 +10,7 @@ $h = @{ Authorization = "token $token"; Accept = 'application/vnd.github+json'; 
 
 $body = @{
   name        = 'shipsure'
-  description = 'A pre-flight check for every Jira release: Go, Caution or Hold, with the evidence behind it. Atlassian Forge app with MCP tools, for Codegeist 2026.'
+  description = 'A pre-flight check for every Jira release: Go, Caution or Hold with a 0-100 score, the Jira evidence behind it, and memory of what broke after past releases. Forge app with a Rovo agent. Codegeist 2026.'
   private     = $false
   has_wiki    = $false
 } | ConvertTo-Json
@@ -18,7 +18,12 @@ try {
   Invoke-RestMethod -Method Post -Uri 'https://api.github.com/user/repos' -Headers $h -Body $body -ContentType 'application/json' | Out-Null
   Write-Host 'Repo created: https://github.com/bastien509/shipsure'
 } catch {
-  if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 422) { Write-Host 'Repo already exists, continuing.' } else { throw }
+  if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 422) {
+    # The repo exists: keep its description in step with this script.
+    $patch = @{ description = ($body | ConvertFrom-Json).description } | ConvertTo-Json
+    Invoke-RestMethod -Method Patch -Uri 'https://api.github.com/repos/bastien509/shipsure' -Headers $h -Body $patch -ContentType 'application/json' | Out-Null
+    Write-Host 'Repo already exists, description updated.'
+  } else { throw }
 }
 
 $topics = @{ names = @('atlassian-forge', 'codegeist', 'jira', 'release-management', 'mcp', 'rovo', 'devops') } | ConvertTo-Json

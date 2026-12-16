@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import ForgeReconciler, {
   Box, Stack, Inline, Heading, Text, Strong, Lozenge, Button, ButtonGroup, DynamicTable, SectionMessage,
   Spinner, Link, Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter, ModalTransition, TextArea, Label,
-  ProgressBar, LineChart, EmptyState, Tag, TagGroup, xcss, useProductContext, ErrorMessage, HelperMessage,
+  ProgressBar, LineChart, HorizontalBarChart, EmptyState, Tag, TagGroup, xcss, useProductContext, ErrorMessage, HelperMessage,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -20,6 +20,17 @@ const SEVERITY_UI = {
   risk: { text: 'Risk', appearance: 'moved' },
   info: { text: 'Note', appearance: 'default' },
   ok: { text: 'Pass', appearance: 'success' },
+};
+
+const CHECK_NAME = {
+  blockers: 'Top-priority work',
+  blocked: 'Blocked work',
+  progress: 'Progress vs. date',
+  'late-scope': 'Late scope',
+  reopened: 'Reopened work',
+  ownership: 'Ownership',
+  code: 'Pull requests and builds',
+  memory: 'Release memory',
 };
 
 async function call(name, payload) {
@@ -132,7 +143,10 @@ function SignalRow({ s, siteUrl }) {
             <Lozenge appearance={sev.appearance}>{sev.text}</Lozenge>
             <Strong>{s.title}</Strong>
           </Inline>
-          {s.points ? <Text>−{s.points} points</Text> : null}
+          <Inline space="space.100" alignBlock="center">
+            <Text size="small" color="color.text.subtlest">{CHECK_NAME[s.id] || s.id}</Text>
+            {s.points ? <Strong>−{s.points}</Strong> : null}
+          </Inline>
         </Inline>
         <Text>{s.detail}</Text>
         {s.evidence?.length ? (
@@ -144,6 +158,45 @@ function SignalRow({ s, siteUrl }) {
         {s.action && s.severity !== 'ok' ? <Text><Strong>Next step:</Strong> {s.action}</Text> : null}
       </Stack>
     </Box>
+  );
+}
+
+/** Where the lost points went, one bar per check that cost points. */
+function Breakdown({ signals }) {
+  const lost = signals.filter((s) => s.points > 0);
+  if (!lost.length) return null;
+  // The chart draws the first row at the bottom, so reverse to put the biggest loss on top.
+  const data = lost.map((s) => ({ check: CHECK_NAME[s.id] || s.id, points: s.points, kind: SEVERITY_UI[s.severity].text })).reverse();
+  // Colours follow the order in which each kind first appears in the data.
+  const palette = [...new Set(data.map((d) => d.kind))].map((k) => (k === 'Stop' ? '#C9372C' : '#E2B203'));
+  return (
+    <Stack space="space.100">
+      <Heading size="medium">Where the points went</Heading>
+      <HorizontalBarChart
+        data={data}
+        xAccessor="check"
+        yAccessor="points"
+        colorAccessor="kind"
+        colorPalette={palette}
+        plotMarginRight={24}
+        height={Math.max(160, 64 + lost.length * 44)}
+        showBorder={false}
+        hideMenu
+      />
+    </Stack>
+  );
+}
+
+function CheckSummary({ signals }) {
+  const n = (sev) => signals.filter((s) => s.severity === sev).length;
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      {n('stop') ? <Lozenge appearance="removed">{n('stop')} stop</Lozenge> : null}
+      {n('risk') ? <Lozenge appearance="moved">{n('risk')} {n('risk') === 1 ? 'risk' : 'risks'}</Lozenge> : null}
+      <Lozenge appearance="success">{n('ok')} passed</Lozenge>
+      {n('info') ? <Lozenge>{n('info')} {n('info') === 1 ? 'note' : 'notes'}</Lozenge> : null}
+      <Text size="small" color="color.text.subtlest">{signals.length} checks</Text>
+    </Inline>
   );
 }
 
@@ -298,6 +351,7 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
             <Box xcss={xcss({ width: '320px' })}>
               <ProgressBar value={r.stats.total ? r.stats.done / r.stats.total : 0} appearance={r.stats.open ? 'default' : 'success'} ariaLabel="Work done" />
             </Box>
+            <CheckSummary signals={r.signals} />
           </Stack>
         </Inline>
       </Box>
@@ -319,6 +373,8 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
         {r.verdict !== 'GO' && (!d || d.stale || d.kind !== 'accept') ? <Button appearance="warning" onClick={() => setModal('accept')}>Accept risk…</Button> : null}
         {!d || d.stale || d.kind !== 'hold' ? <Button appearance="subtle" onClick={() => setModal('hold')}>Hold release…</Button> : null}
       </Inline>
+
+      <Breakdown signals={r.signals} />
 
       <Stack space="space.150">
         <Heading size="medium">{problems.length ? `What needs attention (${problems.length})` : 'Nothing needs attention'}</Heading>
