@@ -1,0 +1,19 @@
+{
+  "name": "shipsure",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShipSure: a pre-flight check for every Jira release, built on Atlassian Forge.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/kvs": "^2.1.5",
+    "@forge/react": "^12.6.2",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.2.0"
+  }
+}

@@ -1,0 +1,117 @@
+modules:
+  jira:projectPage:
+    - key: shipsure-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: ShipSure
+  action:
+    - key: list-releases
+      name: List upcoming releases
+      function: listReleasesTool
+      actionVerb: GET
+      description: Lists the upcoming releases (fix versions) of a Jira project with a Go, Caution or Hold verdict, a 0 to 100 readiness score and the top reason for each.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+    - key: get-release-readiness
+      name: Get release readiness
+      function: getReadinessTool
+      actionVerb: GET
+      description: Checks whether a Jira release is safe to ship. Returns the verdict, the score, every reason with the Jira issues behind it, the next step for each, what happened after past releases touching the same components, and any recorded team decision.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        release:
+          title: Release
+          type: string
+          required: true
+          description: The release name as shown in Jira, for example v2.4, or its numeric id.
+    - key: explain-component-history
+      name: Explain component history
+      function: componentHistoryTool
+      actionVerb: GET
+      description: Shows what happened after past releases that touched a component, listing the bugs filed in the two weeks after each one.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        component:
+          title: Component
+          type: string
+          required: true
+          description: The Jira component name, for example Payments.
+    - key: record-release-decision
+      name: Record a release decision
+      function: recordDecisionTool
+      actionVerb: UPDATE
+      description: Records the team's decision on a release with a written reason. Use accept to ship despite the open risks, or hold to stop the release. The decision is kept in an audit log and goes stale if the facts change.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        release:
+          title: Release
+          type: string
+          required: true
+          description: The release name, for example v2.4, or its numeric id.
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: "accept or hold"
+        reason:
+          title: Reason
+          type: string
+          required: true
+          description: Why the team made this decision, in at least 10 characters.
+  rovo:mcp:
+    - key: shipsure-mcp
+      name: ShipSure
+      tools:
+        - list-releases
+        - get-release-readiness
+        - explain-component-history
+        - record-release-decision
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: listReleasesTool
+      handler: index.listReleasesTool
+    - key: getReadinessTool
+      handler: index.getReadinessTool
+    - key: componentHistoryTool
+      handler: index.componentHistoryTool
+    - key: recordDecisionTool
+      handler: index.recordDecisionTool
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+app:
+  rovo:
+    tag: shipsure
+    description: Release readiness for Jira fix versions, with the evidence behind every verdict
+    keywords:
+      - release
+      - readiness
+      - deploy
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - storage:app
