@@ -6,6 +6,15 @@ Most bad releases give warnings first. A top-priority bug is still open. Work ge
 
 Built on Atlassian Forge for Codegeist 2026.
 
+![ShipSure release check for v2.4 in Jira: Hold, 46 out of 100, with the points lost per check](docs/img/release-check.png)
+
+## What makes it different
+
+- **It remembers.** ShipSure learns from your own past releases: which parts of the product broke in the two weeks after each one. Before Payments ships again, it tells you Payments was followed by four bugs the last two times.
+- **Decisions are tied to the facts.** When a team ships despite a risk, ShipSure stores the reason together with a fingerprint of the evidence. When the evidence changes (a new blocker, a reopened pull request), the decision is marked out of date by itself.
+- **It reads the work and the code.** Jira issues, links, history and past releases, plus the pull requests and builds that Bitbucket, GitHub or GitLab report to Jira.
+- **Every point is explained.** The score comes from plain, tested rules, not from a model. Each lost point links to the Jira issues behind it and the next step.
+
 ## What it checks
 
 | Check | What it looks for |
@@ -16,13 +25,20 @@ Built on Atlassian Forge for Codegeist 2026.
 | Late scope | Work added in the last days before release |
 | Reopened work | Items that went from done back to open |
 | Ownership | Open work with no owner, or one person holding most of it |
+| Pull requests and builds | Done work whose pull request is still open, and failing builds, from the code tools connected to Jira |
 | **Release memory** | Bugs filed in the 14 days after past releases that touched the same components |
 
 **Release memory** is ShipSure's own idea. It reads the project's past releases and the bugs that followed them, so the team sees "the last 2 releases touching Payments were followed by 4 bugs" *before* shipping Payments again.
 
+**Pull requests and builds** come from Jira's development information, the same data behind the Development panel on an issue. A ticket marked done while its pull request is still open usually means the code is not in the release yet.
+
+| Every upcoming release | The evidence behind the verdict | Release memory |
+| --- | --- | --- |
+| ![Upcoming releases with their verdicts](docs/img/releases.png) | ![Stop and risk findings with their Jira issues](docs/img/evidence.png) | ![Bugs after past releases, by component](docs/img/release-memory.png) |
+
 ## Team decisions with an audit trail
 
-Teams can **accept a risk** or **hold a release**, with a written reason. ShipSure records who decided, when and at what score. If the facts change after the decision (a new blocker, more late work), the decision is marked out of date and the verdict goes back to what the evidence says.
+Teams can **accept a risk** or **hold a release**, with a written reason. ShipSure records who decided, when and at what score, along with a fingerprint of the findings at that moment. If the facts change after the decision (a new blocker, more late work, a pull request reopened), the fingerprint no longer matches: the decision is marked out of date and the verdict goes back to what the evidence says.
 
 ## Ask Rovo in Jira
 
@@ -43,6 +59,7 @@ Developers can ask "is v2.4 safe to ship?" from Claude Code, Cursor or any MCP c
 
 - **Forge, UI Kit** project page in Jira (`jira:projectPage`)
 - **Forge resolvers** read Jira as the signed-in user (`asUser`), so people only see what Jira already shows them
+- **Jira development information** (pull requests, builds) read through documented JQL fields, with the same `read:jira-work` scope
 - **Forge KVS** stores decisions, the decision log and the daily score trend
 - **`rovo:agent`, `rovo:mcp` and `action`** modules: one set of actions serves both the Rovo agent and the MCP tools
 - A pure, fully unit-tested scoring engine (`src/engine`)
