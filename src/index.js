@@ -1,7 +1,6 @@
-import Resolver from '@forge/resolver';
+import { makeResolver } from '@forge/resolver';
 import { listReleases, getRelease, decide, withdraw, componentHistory } from './service.js';
 
-const resolver = new Resolver();
 
 function projectFrom(context) {
   const key = context?.extension?.project?.key;
@@ -20,12 +19,12 @@ function safe(fn) {
   };
 }
 
-resolver.define('listReleases', safe(({ context }) => listReleases(projectFrom(context))));
-resolver.define('getRelease', safe(({ payload, context }) => getRelease(projectFrom(context), payload?.versionId)));
-resolver.define('decide', safe(({ payload, context }) => decide(projectFrom(context), payload?.versionId, { kind: payload?.kind, reason: payload?.reason }, context.accountId)));
-resolver.define('withdraw', safe(({ payload, context }) => withdraw(projectFrom(context), payload?.versionId, context.accountId)));
-
-export const handler = resolver.getDefinitions();
+export const handler = makeResolver({
+  listReleases: safe(({ context }) => listReleases(projectFrom(context))),
+  getRelease: safe(({ payload, context }) => getRelease(projectFrom(context), payload?.versionId)),
+  decide: safe(({ payload, context }) => decide(projectFrom(context), payload?.versionId, { kind: payload?.kind, reason: payload?.reason }, context.accountId)),
+  withdraw: safe(({ payload, context }) => withdraw(projectFrom(context), payload?.versionId, context.accountId)),
+});
 
 // ---------------------------------------------------------------- MCP tools (rovo:mcp)
 // Each tool returns plain JSON that an agent can quote back to a person.

@@ -211,3 +211,17 @@ test('each bug is counted against one past release only', () => {
   assert.deepEqual(h.map((r) => [r.name, r.bugs.map((b) => b.key)]), [['v2.3', ['B-2']], ['v2.2', ['B-1']], ['v2.1', ['B-3']]]);
   assert.equal(componentMemory(h, 'Payments').bugCount, 2);
 });
+
+test("the release's own bugs are not counted again as history", () => {
+  const h = [{ name: 'v2.3', releaseDate: '2026-12-13', components: ['Payments'], bugs: [
+    { key: 'A-1', components: ['Payments'] }, { key: 'B-1', components: ['Payments'] }, { key: 'B-2', components: ['Payments'] },
+  ] }];
+  const r = assessRelease({ release, issues: [issue('A-1', { components: ['Payments'] })], history: h, now: NOW });
+  assert.deepEqual(r.memory[0].releases[0].bugs.map((b) => b.key), ['B-1', 'B-2']);
+});
+
+test('days left counts whole days, and release day is day 0', () => {
+  const issues = [issue('A-1', { done: false }), issue('A-2', { done: false }), issue('A-3')];
+  const onDay = byId(assessRelease({ release: { ...release, releaseDate: '2026-12-16' }, issues, now: NOW }), 'progress');
+  assert.match(onDay.title, /with 0 days left/);
+});

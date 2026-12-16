@@ -81,7 +81,7 @@ function checkUnfinished(issues, release, now, o) {
   if (deadline === null) {
     return signal('progress', `${open.length} of ${total} items still open`, 'info', 0, 'No release date is set, so ShipSure cannot tell whether the remaining work fits.', openKeys, 'Set a release date so the team can see if the work fits.');
   }
-  const daysLeft = Math.ceil((deadline - now) / DAY);
+  const daysLeft = Math.floor((deadline - now) / DAY); // whole days left, 0 on release day
   if (daysLeft < 0) {
     return signal('progress', `Release date passed with ${open.length} items open`, 'risk', 15, `The release date was ${release.releaseDate}. ${open.length} of ${total} items are still open.`, openKeys, 'Move the date or cut scope so the plan matches reality.');
   }
@@ -232,7 +232,10 @@ export function fingerprint(signals) {
  */
 export function assessRelease({ release, issues, history = [], now = Date.now(), options = {} }) {
   const o = { ...DEFAULTS, ...options };
-  const mem = checkRegressionMemory(issues, history, o);
+  // The release's own work is judged by the other checks; do not also count it as history.
+  const own = new Set(issues.map((i) => i.key));
+  const past = (history || []).map((h) => ({ ...h, bugs: (h.bugs || []).filter((b) => !own.has(b.key)) }));
+  const mem = checkRegressionMemory(issues, past, o);
   const signals = [
     checkBlockers(issues),
     checkBlockedBy(issues),

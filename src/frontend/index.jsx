@@ -31,7 +31,7 @@ async function call(name, payload) {
 function daysLeft(date) {
   if (!date) return null;
   const end = Date.parse(`${date}T23:59:59Z`);
-  return Math.ceil((end - Date.now()) / 86400000);
+  return Math.floor((end - Date.now()) / 86400000);
 }
 
 function dateLine(date) {
@@ -332,7 +332,7 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
       </Stack>
 
       <Stack space="space.150">
-        <Heading size="medium">Checks that passed</Heading>
+        <Heading size="medium">{rest.some((s) => s.severity === 'info') ? 'Other checks' : 'Checks that passed'}</Heading>
         {rest.map((s) => <SignalRow key={s.id} s={s} siteUrl={siteUrl} />)}
       </Stack>
 
@@ -404,7 +404,6 @@ function App() {
   return (
     <Stack space="space.300">
       <Stack space="space.050">
-        <Heading size="large">ShipSure</Heading>
         <Text>A pre-flight check for every release in {projectName || 'this project'}: Go, Caution or Hold, with the evidence behind it.</Text>
       </Stack>
       {open ? (
