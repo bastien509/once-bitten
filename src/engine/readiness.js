@@ -162,6 +162,30 @@ export function componentMemory(history, component) {
   return { component, releases: rows, bugCount };
 }
 
+/**
+ * Give each bug to exactly one past release, so close releases do not count the same bug twice.
+ * 1. A bug whose "Affects versions" names a past release belongs to it (the newest one named).
+ * 2. Otherwise it belongs to the newest release shipped on or before the day it was filed,
+ *    if it was filed within `windowDays` of that release.
+ * releases: [{ id, name, releaseDate, components }]  bugs: [{ key, summary, components, created, affects: [versionId] }]
+ */
+export function attributeBugs(releases, bugs, windowDays = DEFAULTS.regressionWindowDays) {
+  const byDate = [...releases].filter((r) => r.releaseDate).sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
+  const out = new Map(byDate.map((r) => [String(r.id), []]));
+  for (const b of bugs || []) {
+    const named = byDate.find((r) => (b.affects || []).map(String).includes(String(r.id)));
+    let target = named;
+    if (!target && b.created) {
+      const day = new Date(b.created).toISOString().slice(0, 10);
+      const live = byDate.find((r) => r.releaseDate <= day);
+      const end = live ? new Date(Date.parse(`${live.releaseDate}T00:00:00Z`) + (windowDays + 1) * DAY).toISOString().slice(0, 10) : null;
+      if (live && day < end) target = live;
+    }
+    if (target) out.get(String(target.id)).push({ key: b.key, summary: b.summary, components: b.components || [], created: b.created });
+  }
+  return byDate.map((r) => ({ id: r.id, name: r.name, releaseDate: r.releaseDate, components: r.components || [], bugs: out.get(String(r.id)) }));
+}
+
 function checkRegressionMemory(issues, history, o) {
   const components = [...new Set(issues.flatMap((i) => i.components || []))].sort();
   if (!components.length) return { signal: signal('memory', 'No components to compare', 'info', 0, 'Add components to the work in this release so ShipSure can learn from past releases.'), memory: [] };

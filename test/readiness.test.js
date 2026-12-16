@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assessRelease, withDecision, makeDecision, addSnapshot, componentMemory, releaseDeadline, DAY, VERDICT } from '../src/engine/readiness.js';
+import { assessRelease, withDecision, makeDecision, addSnapshot, componentMemory, attributeBugs, releaseDeadline, DAY, VERDICT } from '../src/engine/readiness.js';
 
 const NOW = Date.parse('2026-12-16T12:00:00Z');
 const release = { id: '100', name: 'v2.4', releaseDate: '2026-12-18', released: false };
@@ -192,4 +192,22 @@ test('release deadline handles bad dates', () => {
   assert.equal(releaseDeadline('nope'), null);
   assert.equal(releaseDeadline(null), null);
   assert.equal(new Date(releaseDeadline('2026-12-18')).toISOString(), '2026-12-18T23:59:59.999Z');
+});
+
+test('each bug is counted against one past release only', () => {
+  const releases = [
+    { id: '1', name: 'v2.1', releaseDate: '2026-12-02', components: ['Web'] },
+    { id: '2', name: 'v2.2', releaseDate: '2026-12-09', components: ['Payments'] },
+    { id: '3', name: 'v2.3', releaseDate: '2026-12-13', components: ['Payments'] },
+  ];
+  const bugs = [
+    { key: 'B-1', components: ['Payments'], created: '2026-12-16T10:00:00Z', affects: ['2'] }, // named version wins
+    { key: 'B-2', components: ['Payments'], created: '2026-12-16T10:00:00Z', affects: [] }, // newest live release
+    { key: 'B-3', components: ['Web'], created: '2026-12-05T10:00:00Z', affects: [] },
+    { key: 'B-4', components: ['Web'], created: '2026-11-20T10:00:00Z', affects: [] }, // before any release
+    { key: 'B-5', components: ['Web'], created: '2027-01-30T10:00:00Z', affects: [] }, // outside the window
+  ];
+  const h = attributeBugs(releases, bugs, 14);
+  assert.deepEqual(h.map((r) => [r.name, r.bugs.map((b) => b.key)]), [['v2.3', ['B-2']], ['v2.2', ['B-1']], ['v2.1', ['B-3']]]);
+  assert.equal(componentMemory(h, 'Payments').bugCount, 2);
 });

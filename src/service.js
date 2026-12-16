@@ -1,7 +1,7 @@
 // Gathers Jira data for a project, runs the engine, and keeps decisions and score trends in Forge storage.
 import { kvs } from '@forge/kvs';
-import { assessRelease, withDecision, makeDecision, addSnapshot, componentMemory, DEFAULTS } from './engine/readiness.js';
-import { normalizeIssue, splitVersions, findVersion, checkProjectKey, addDays } from './engine/normalize.js';
+import { assessRelease, withDecision, makeDecision, addSnapshot, componentMemory, attributeBugs, DEFAULTS } from './engine/readiness.js';
+import { normalizeIssue, splitVersions, findVersion, checkProjectKey } from './engine/normalize.js';
 import { getVersions, getDoneStatusIds, search, jqlString, getMyself, canEditIn, getProject } from './jira.js';
 
 const ISSUE_FIELDS = ['summary', 'issuetype', 'status', 'priority', 'assignee', 'components', 'created', 'issuelinks'];
@@ -22,27 +22,34 @@ async function issuesIn(versionId, doneStatusIds) {
   return raw.map((r) => normalizeIssue(r, { versionId, doneStatusIds }));
 }
 
-/** What happened after each past release: which components shipped, and which bugs were filed in the window after it. */
+/** What happened after each recent past release: which components shipped, and which bugs followed it. */
 async function loadHistory(projectKey, past) {
-  const window = DEFAULTS.regressionWindowDays;
   const recent = past.slice(0, DEFAULTS.historyReleases);
-  return Promise.all(recent.map(async (v) => {
+  if (!recent.length) return [];
+  const withComponents = await Promise.all(recent.map(async (v) => {
     const shipped = await search(`fixVersion = ${versionIdJql(v.id)}`, ['components'], { limit: 200 });
-    const components = [...new Set(shipped.flatMap((i) => (i.fields?.components || []).map((c) => c.name)))];
-    let bugs = [];
-    try {
-      const until = addDays(v.releaseDate, window + 1);
-      const raw = await search(
-        `project = ${jqlString(projectKey)} AND issuetype = Bug AND created >= ${jqlString(v.releaseDate)} AND created < ${jqlString(until)} ORDER BY created ASC`,
-        ['summary', 'components', 'created'],
-        { limit: 200 },
-      );
-      bugs = raw.map((b) => ({ key: b.key, summary: b.fields?.summary || '', components: (b.fields?.components || []).map((c) => c.name), created: b.fields?.created }));
-    } catch {
-      bugs = []; // the project has no Bug issue type
-    }
-    return { id: v.id, name: v.name, releaseDate: v.releaseDate, components, bugs };
+    return { ...v, components: [...new Set(shipped.flatMap((i) => (i.fields?.components || []).map((c) => c.name)))] };
   }));
+  const oldest = recent[recent.length - 1].releaseDate;
+  const ids = recent.map((v) => versionIdJql(v.id)).join(', ');
+  let bugs = [];
+  try {
+    const raw = await search(
+      `project = ${jqlString(projectKey)} AND issuetype = Bug AND (affectedVersion in (${ids}) OR created >= ${jqlString(oldest)}) ORDER BY created ASC`,
+      ['summary', 'components', 'created', 'versions'],
+      { limit: 300 },
+    );
+    bugs = raw.map((b) => ({
+      key: b.key,
+      summary: b.fields?.summary || '',
+      components: (b.fields?.components || []).map((c) => c.name),
+      created: b.fields?.created,
+      affects: (b.fields?.versions || []).map((x) => String(x.id)),
+    }));
+  } catch {
+    bugs = []; // the project has no Bug issue type
+  }
+  return attributeBugs(withComponents, bugs);
 }
 
 async function projectContext(projectKey) {
