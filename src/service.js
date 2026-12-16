@@ -36,7 +36,7 @@ async function loadHistory(projectKey, past) {
   try {
     const raw = await search(
       `project = ${jqlString(projectKey)} AND issuetype = Bug AND (affectedVersion in (${ids}) OR created >= ${jqlString(oldest)}) ORDER BY created ASC`,
-      ['summary', 'components', 'created', 'versions'],
+      ['summary', 'components', 'created', 'versions', 'fixVersions'],
       { limit: 300 },
     );
     bugs = raw.map((b) => ({
@@ -45,6 +45,7 @@ async function loadHistory(projectKey, past) {
       components: (b.fields?.components || []).map((c) => c.name),
       created: b.fields?.created,
       affects: (b.fields?.versions || []).map((x) => String(x.id)),
+      plannedIn: (b.fields?.fixVersions || []).filter((x) => !x.released).map((x) => x.name),
     }));
   } catch {
     bugs = []; // the project has no Bug issue type

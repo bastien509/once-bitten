@@ -156,7 +156,7 @@ export function componentMemory(history, component) {
   for (const h of history || []) {
     if (!(h.components || []).includes(component)) continue;
     const bugs = (h.bugs || []).filter((b) => (b.components || []).includes(component));
-    rows.push({ release: h.name, releaseDate: h.releaseDate, bugs: bugs.map((b) => ({ key: b.key, summary: b.summary })) });
+    rows.push({ release: h.name, releaseDate: h.releaseDate, bugs: bugs.map((b) => ({ key: b.key, summary: b.summary, ...(b.plannedIn?.length ? { alreadyPlannedIn: b.plannedIn } : {}) })) });
   }
   const bugCount = rows.reduce((n, r) => n + r.bugs.length, 0);
   return { component, releases: rows, bugCount };
@@ -181,7 +181,7 @@ export function attributeBugs(releases, bugs, windowDays = DEFAULTS.regressionWi
       const end = live ? new Date(Date.parse(`${live.releaseDate}T00:00:00Z`) + (windowDays + 1) * DAY).toISOString().slice(0, 10) : null;
       if (live && day < end) target = live;
     }
-    if (target) out.get(String(target.id)).push({ key: b.key, summary: b.summary, components: b.components || [], created: b.created });
+    if (target) out.get(String(target.id)).push({ key: b.key, summary: b.summary, components: b.components || [], created: b.created, plannedIn: b.plannedIn || [] });
   }
   return byDate.map((r) => ({ id: r.id, name: r.name, releaseDate: r.releaseDate, components: r.components || [], bugs: out.get(String(r.id)) }));
 }

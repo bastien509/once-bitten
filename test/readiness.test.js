@@ -225,3 +225,9 @@ test('days left counts whole days, and release day is day 0', () => {
   const onDay = byId(assessRelease({ release: { ...release, releaseDate: '2026-12-16' }, issues, now: NOW }), 'progress');
   assert.match(onDay.title, /with 0 days left/);
 });
+
+test('history marks bugs that are already planned in an upcoming release', () => {
+  const h = attributeBugs([{ id: '3', name: 'v2.3', releaseDate: '2026-12-13', components: ['Payments'] }],
+    [{ key: 'B-9', components: ['Payments'], created: '2026-12-15T10:00:00Z', affects: [], plannedIn: ['v2.4'] }], 14);
+  assert.deepEqual(componentMemory(h, 'Payments').releases[0].bugs, [{ key: 'B-9', summary: undefined, alreadyPlannedIn: ['v2.4'] }]);
+});
