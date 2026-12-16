@@ -1,8 +1,8 @@
 {
-  "name": "shipsure",
+  "name": "once-bitten",
   "version": "0.1.0",
   "private": true,
-  "description": "ShipSure: a pre-flight check for every Jira release, built on Atlassian Forge.",
+  "description": "Once Bitten: a pre-flight check for every Jira release, built on Atlassian Forge.",
   "type": "module",
   "license": "MIT",
   "scripts": {

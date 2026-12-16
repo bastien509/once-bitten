@@ -4,7 +4,7 @@ import { listReleases, getRelease, decide, withdraw, componentHistory } from './
 
 function projectFrom(context) {
   const key = context?.extension?.project?.key;
-  if (!key) throw new Error('Open ShipSure from a Jira project.');
+  if (!key) throw new Error('Open Once Bitten from a Jira project.');
   return key;
 }
 
@@ -13,7 +13,7 @@ function safe(fn) {
     try {
       return { ok: true, data: await fn(req) };
     } catch (e) {
-      console.error('ShipSure resolver error', e?.message);
+      console.error('Once Bitten resolver error', e?.message);
       return { ok: false, error: e?.message || 'Something went wrong.' };
     }
   };

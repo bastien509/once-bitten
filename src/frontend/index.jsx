@@ -86,7 +86,7 @@ function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
     return (
       <EmptyState
         header="No upcoming releases"
-        description="ShipSure checks the fix versions in this project that are not released yet. Create a release in Jira, add the work you plan to ship, then come back here."
+        description="Once Bitten checks the fix versions in this project that are not released yet. Create a release in Jira, add the work you plan to ship, then come back here."
         primaryAction={<Button appearance="primary" onClick={onRefresh} isDisabled={refreshing}>Check again</Button>}
       />
     );
@@ -126,7 +126,7 @@ function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
         <Button onClick={onRefresh} isDisabled={refreshing}>{refreshing ? 'Checking…' : 'Check again'}</Button>
       </Inline>
       <DynamicTable head={head} rows={rows} />
-      {data.more ? <HelperMessage>{data.more} more upcoming releases are not shown. ShipSure checks the next 6.</HelperMessage> : null}
+      {data.more ? <HelperMessage>{data.more} more upcoming releases are not shown. Once Bitten checks the next 6.</HelperMessage> : null}
     </Stack>
   );
 }
@@ -171,7 +171,7 @@ function Breakdown({ signals }) {
   const palette = [...new Set(data.map((d) => d.kind))].map((k) => (k === 'Stop' ? '#C9372C' : '#E2B203'));
   return (
     <Stack space="space.100">
-      <Heading size="medium">Where the points went</Heading>
+      <Heading size="medium">Score breakdown</Heading>
       <HorizontalBarChart
         data={data}
         xAccessor="check"
@@ -312,7 +312,7 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
     return (
       <Stack space="space.200">
         <Button appearance="subtle" onClick={onBack}>← All releases</Button>
-        <SectionMessage appearance="error" title="ShipSure could not check this release">
+        <SectionMessage appearance="error" title="Once Bitten could not check this release">
           <Text>{error}</Text>
           <Button onClick={load}>Try again</Button>
         </SectionMessage>
@@ -460,12 +460,12 @@ function App() {
   return (
     <Stack space="space.300">
       <Stack space="space.050">
-        <Text>A pre-flight check for every release in {projectName || 'this project'}: Go, Caution or Hold, with the evidence behind it.</Text>
+        <Text>Release memory for {projectName || 'this project'}: what broke after past releases, and whether the next one is safe to ship. Go, Caution or Hold, with the evidence behind it.</Text>
       </Stack>
       {open ? (
         <ReleaseDetail versionId={open} siteUrl={siteUrl} onBack={() => { setOpen(null); load(); }} />
       ) : error ? (
-        <SectionMessage appearance="error" title="ShipSure could not load the releases">
+        <SectionMessage appearance="error" title="Once Bitten could not load the releases">
           <Text>{error}</Text>
           <Button onClick={load}>Try again</Button>
         </SectionMessage>

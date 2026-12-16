@@ -1,11 +1,11 @@
 ---
-name: shipsure
-description: Check whether a Jira release is safe to ship before you deploy, using the ShipSure tools on the Atlassian MCP server. Use when someone asks "can we ship", "is the release ready", "what is blocking v2.4", or before tagging, merging to main or deploying.
+name: once-bitten
+description: Check whether a Jira release is safe to ship before you deploy, using the Once Bitten tools on the Atlassian MCP server. Use when someone asks "can we ship", "is the release ready", "what is blocking v2.4", or before tagging, merging to main or deploying.
 ---
 
-# ShipSure release check
+# Once Bitten release check
 
-ShipSure is a Forge app for Jira. It gives every upcoming release (Jira fix version) a verdict, **Go**, **Caution** or **Hold**, and a score from 0 to 100, with the Jira issues behind every point. Its tools are on the Atlassian MCP server (`rovo:mcp`), so any MCP client connected to Atlassian can call them.
+Once Bitten is a Forge app for Jira. It gives every upcoming release (Jira fix version) a verdict, **Go**, **Caution** or **Hold**, and a score from 0 to 100, with the Jira issues behind every point. Its tools are on the Atlassian MCP server (`rovo:mcp`), so any MCP client connected to Atlassian can call them.
 
 ## Tools
 
@@ -29,4 +29,4 @@ ShipSure is a Forge app for Jira. It gives every upcoming release (Jira fix vers
 
 > **You:** Can we ship v2.4 of PAY today?
 >
-> **Agent:** ShipSure says **Hold, 48/100**. Stop: PAY-12 (Highest, In Progress) is not done. Risk: PAY-31 was added yesterday; the last 2 releases touching Payments were followed by 4 bugs within 14 days (PAY-40, PAY-41, …). Next step: finish PAY-12 or move it to v2.5, and plan a rollback for Payments.
+> **Agent:** Once Bitten says **Hold, 48/100**. Stop: PAY-12 (Highest, In Progress) is not done. Risk: PAY-31 was added yesterday; the last 2 releases touching Payments were followed by 4 bugs within 14 days (PAY-40, PAY-41, …). Next step: finish PAY-12 or move it to v2.5, and plan a rollback for Payments.

@@ -5,7 +5,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: ShipSure
+      title: Once Bitten
   action:
     - key: list-releases
       name: List upcoming releases
@@ -87,14 +87,14 @@ modules:
           description: Why the team made this decision, in at least 10 characters.
   rovo:agent:
     - key: shipsure-agent
-      name: ShipSure
-      description: Checks whether a Jira release is safe to ship, with the evidence behind every verdict, and records the team's decision.
+      name: Once Bitten
+      description: Remembers what broke after your past Jira releases, checks whether the next one is safe to ship with the evidence behind every verdict, and records the team's decision.
       prompt: resource:prompts;agent.txt
       conversationStarters:
         - Is our next release safe to ship?
+        - What broke after our last releases?
         - What is blocking release v2.4?
         - What happened after past releases that touched Payments?
-        - Which upcoming releases are on hold?
       actions:
         - list-releases
         - get-release-readiness
@@ -102,7 +102,7 @@ modules:
         - record-release-decision
   rovo:mcp:
     - key: shipsure-mcp
-      name: ShipSure
+      name: Once Bitten
       tools:
         - list-releases
         - get-release-readiness
@@ -126,13 +126,14 @@ resources:
     path: prompts
 app:
   rovo:
-    tag: shipsure
-    description: Release readiness for Jira fix versions, with the evidence behind
-      every verdict
+    tag: bitten
+    description: Release memory and readiness for Jira fix versions, with the
+      evidence behind every verdict
     keywords:
       - release
       - readiness
       - deploy
+      - memory
   runtime:
     name: nodejs22.x
     memoryMB: 256

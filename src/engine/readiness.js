@@ -1,4 +1,4 @@
-// ShipSure readiness engine. Pure functions only: no Forge or network calls,
+// Once Bitten readiness engine. Pure functions only: no Forge or network calls,
 // so every rule can be unit tested with plain data.
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -79,7 +79,7 @@ function checkUnfinished(issues, release, now, o) {
   if (!open.length) return signal('progress', 'All work is done', 'ok', 0, `All ${total} items are done.`);
   const openKeys = open.map((i) => i.key);
   if (deadline === null) {
-    return signal('progress', `${open.length} of ${total} items still open`, 'info', 0, 'No release date is set, so ShipSure cannot tell whether the remaining work fits.', openKeys, 'Set a release date so the team can see if the work fits.');
+    return signal('progress', `${open.length} of ${total} items still open`, 'info', 0, 'No release date is set, so Once Bitten cannot tell whether the remaining work fits.', openKeys, 'Set a release date so the team can see if the work fits.');
   }
   const daysLeft = Math.floor((deadline - now) / DAY); // whole days left, 0 on release day
   if (daysLeft < 0) {
@@ -94,7 +94,7 @@ function checkUnfinished(issues, release, now, o) {
 
 function checkLateScope(issues, release, now, o) {
   const deadline = releaseDeadline(release.releaseDate);
-  if (deadline === null) return signal('late-scope', 'Late additions not checked', 'info', 0, 'Set a release date so ShipSure can spot work added at the last minute.');
+  if (deadline === null) return signal('late-scope', 'Late additions not checked', 'info', 0, 'Set a release date so Once Bitten can spot work added at the last minute.');
   const from = deadline - (o.lateScopeDays + 1) * DAY; // the release day plus the N days before it
   const late = issues.filter((i) => Number.isFinite(i.addedAt) && i.addedAt > from);
   if (!late.length) return signal('late-scope', 'No last-minute additions', 'ok', 0, `Nothing was added in the ${o.lateScopeDays} days before the release.`);
@@ -157,7 +157,7 @@ function checkCode(issues, dev) {
   const inRelease = new Map(issues.map((i) => [i.key, i]));
   const linked = (dev.linked || []).filter((k) => inRelease.has(k));
   if (!linked.length) {
-    return signal('code', 'No code linked to this release yet', 'info', 0, 'Connect Bitbucket, GitHub or GitLab to Jira and put issue keys in branch names and pull requests. ShipSure then checks for unmerged pull requests and failing builds.');
+    return signal('code', 'No code linked to this release yet', 'info', 0, 'Connect Bitbucket, GitHub or GitLab to Jira and put issue keys in branch names and pull requests. Once Bitten then checks for unmerged pull requests and failing builds.');
   }
   const doneOpenPr = [...new Set(dev.openPullRequests || [])].filter((k) => inRelease.get(k)?.done).sort();
   const failing = [...new Set(dev.failingBuilds || [])].filter((k) => inRelease.has(k)).sort();
@@ -230,10 +230,10 @@ export function attributeBugs(releases, bugs, windowDays = DEFAULTS.regressionWi
 
 function checkRegressionMemory(issues, history, o) {
   const components = [...new Set(issues.flatMap((i) => i.components || []))].sort();
-  if (!components.length) return { signal: signal('memory', 'No components to compare', 'info', 0, 'Add components to the work in this release so ShipSure can learn from past releases.'), memory: [] };
+  if (!components.length) return { signal: signal('memory', 'No components to compare', 'info', 0, 'Add components to the work in this release so Once Bitten can learn from past releases.'), memory: [] };
   const memory = components.map((c) => componentMemory(history, c));
   const hot = memory.filter((m) => m.releases.length && m.bugCount >= 2);
-  if (!(history || []).length) return { signal: signal('memory', 'No past releases to learn from', 'info', 0, 'Once this project has released versions, ShipSure compares them with this one.'), memory };
+  if (!(history || []).length) return { signal: signal('memory', 'No past releases to learn from', 'info', 0, 'Once this project has released versions, Once Bitten compares them with this one.'), memory };
   if (!hot.length) return { signal: signal('memory', 'These components shipped cleanly before', 'ok', 0, `Past releases touching ${components.join(', ')} were not followed by a cluster of bugs.`), memory };
   const points = Math.min(18, hot.reduce((n, m) => n + (m.bugCount >= 4 ? 10 : 6), 0));
   const detail = hot
