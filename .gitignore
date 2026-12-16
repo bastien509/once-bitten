@@ -7,3 +7,4 @@ build/
 static/*/dist/
 .forge/
 coverage/
+submission/
