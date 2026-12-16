@@ -8,9 +8,9 @@ Most bad releases give warnings first, and the loudest one is history: the part 
 
 Built on Atlassian Forge for Codegeist 2026.
 
-**▶ Watch the demo (2:50):** https://www.youtube.com/watch?v=6eCWb7g4_Ls
+**▶ Watch the demo (2:50):** https://www.youtube.com/watch?v=o1RnSUcLJnw
 
-[![Once Bitten demo video](https://img.youtube.com/vi/6eCWb7g4_Ls/hqdefault.jpg)](https://www.youtube.com/watch?v=6eCWb7g4_Ls)
+[![Once Bitten demo video](https://img.youtube.com/vi/o1RnSUcLJnw/hqdefault.jpg)](https://www.youtube.com/watch?v=o1RnSUcLJnw)
 
 ![Once Bitten release check for v2.4 in Jira: Hold, 46 out of 100, with the score breakdown per check](docs/img/release-check.png)
 
