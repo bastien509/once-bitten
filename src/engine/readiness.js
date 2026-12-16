@@ -198,7 +198,7 @@ export function componentMemory(history, component) {
   for (const h of history || []) {
     if (!(h.components || []).includes(component)) continue;
     const bugs = (h.bugs || []).filter((b) => (b.components || []).includes(component));
-    rows.push({ release: h.name, releaseDate: h.releaseDate, bugs: bugs.map((b) => ({ key: b.key, summary: b.summary, ...(b.plannedIn?.length ? { alreadyPlannedIn: b.plannedIn } : {}) })) });
+    rows.push({ release: h.name, releaseDate: h.releaseDate, bugs: bugs.map((b) => ({ key: b.key, summary: b.summary, ...(b.assigneeId ? { assigneeId: b.assigneeId } : {}), ...(b.plannedIn?.length ? { alreadyPlannedIn: b.plannedIn } : {}) })) });
   }
   const bugCount = rows.reduce((n, r) => n + r.bugs.length, 0);
   return { component, releases: rows, bugCount };
@@ -223,26 +223,88 @@ export function attributeBugs(releases, bugs, windowDays = DEFAULTS.regressionWi
       const end = live ? new Date(Date.parse(`${live.releaseDate}T00:00:00Z`) + (windowDays + 1) * DAY).toISOString().slice(0, 10) : null;
       if (live && day < end) target = live;
     }
-    if (target) out.get(String(target.id)).push({ key: b.key, summary: b.summary, components: b.components || [], created: b.created, plannedIn: b.plannedIn || [] });
+    if (target) out.get(String(target.id)).push({ key: b.key, summary: b.summary, components: b.components || [], created: b.created, plannedIn: b.plannedIn || [], assigneeId: b.assigneeId || null });
   }
   return byDate.map((r) => ({ id: r.id, name: r.name, releaseDate: r.releaseDate, components: r.components || [], bugs: out.get(String(r.id)) }));
 }
 
+/**
+ * Bugs per past release, across every component those releases touched. Release memory warns about
+ * a component only when it breaks clearly more often than the project as a whole, so a busy
+ * component that always has a few bugs does not raise an alarm every time.
+ */
+export function projectBugRate(history) {
+  let pairs = 0;
+  let bugs = 0;
+  for (const h of history || []) {
+    for (const c of h.components || []) {
+      pairs += 1;
+      bugs += (h.bugs || []).filter((b) => (b.components || []).includes(c)).length;
+    }
+  }
+  return pairs ? bugs / pairs : 0;
+}
+
+export function isHot(m, baseline, componentCount) {
+  if (!m.releases.length || m.bugCount < 2) return false;
+  const rate = m.bugCount / m.releases.length;
+  if (rate < 1) return false; // fewer than one bug per release is normal
+  return componentCount < 2 || rate >= 1.5 * baseline;
+}
+
 function checkRegressionMemory(issues, history, o) {
   const components = [...new Set(issues.flatMap((i) => i.components || []))].sort();
-  if (!components.length) return { signal: signal('memory', 'No components to compare', 'info', 0, 'Add components to the work in this release so Once Bitten can learn from past releases.'), memory: [] };
+  if (!components.length) return { signal: signal('memory', 'No components or labels to compare', 'info', 0, 'Add components or labels to the work in this release so Once Bitten can learn from past releases.'), memory: [] };
   const memory = components.map((c) => componentMemory(history, c));
-  const hot = memory.filter((m) => m.releases.length && m.bugCount >= 2);
   if (!(history || []).length) return { signal: signal('memory', 'No past releases to learn from', 'info', 0, 'Once this project has released versions, Once Bitten compares them with this one.'), memory };
-  if (!hot.length) return { signal: signal('memory', 'These components shipped cleanly before', 'ok', 0, `Past releases touching ${components.join(', ')} were not followed by a cluster of bugs.`), memory };
+  const baseline = projectBugRate(history);
+  const known = new Set((history || []).flatMap((h) => h.components || []));
+  const hot = memory.filter((m) => isHot(m, baseline, known.size));
+  for (const m of memory) {
+    m.rate = m.releases.length ? Math.round((m.bugCount / m.releases.length) * 10) / 10 : 0;
+    m.hot = hot.includes(m);
+  }
+  if (!hot.length) return { signal: signal('memory', 'These components shipped cleanly before', 'ok', 0, `Past releases touching ${components.join(', ')} were not followed by more bugs than usual for this project.`), memory };
   const points = Math.min(18, hot.reduce((n, m) => n + (m.bugCount >= 4 ? 10 : 6), 0));
   const detail = hot
     .map((m) => `The last ${plural(m.releases.length, 'release')} touching ${m.component} ${m.releases.length === 1 ? 'was' : 'were'} followed by ${plural(m.bugCount, 'bug')} within ${o.regressionWindowDays} days`)
-    .join('. ') + '.';
-  return {
-    signal: signal('memory', `History warns about ${hot.map((m) => m.component).join(', ')}`, 'risk', points, detail, hot.flatMap((m) => m.releases.flatMap((r) => r.bugs.map((b) => b.key))), `Plan extra testing and a rollback for ${hot.map((m) => m.component).join(', ')}.`),
-    memory,
-  };
+    .join('. ') + `. That is ${hot.length === 1 ? `${hot[0].rate} bugs per release, against ${Math.round(baseline * 10) / 10}` : `well above the average of ${Math.round(baseline * 10) / 10}`} for this project.`;
+  const s = signal('memory', `History warns about ${hot.map((m) => m.component).join(', ')}`, 'risk', points, detail, hot.flatMap((m) => m.releases.flatMap((r) => r.bugs.map((b) => b.key))), `Plan extra testing and a rollback for ${hot.map((m) => m.component).join(', ')}.`);
+  s.historyAssignees = [...new Set(hot.flatMap((m) => m.releases.flatMap((r) => r.bugs.map((b) => b.assigneeId)).filter(Boolean)))];
+  return { signal: s, memory };
+}
+
+// ------------------------------------------------------------------ teams (Teamwork Graph)
+
+function teamsFor(accountIds, teams) {
+  const out = new Set();
+  for (const id of accountIds) for (const t of teams.get(id) || []) out.add(t);
+  return [...out].sort();
+}
+
+/** Which Atlassian teams hold the open work in a release, most open items first. */
+export function openWorkByTeam(issues, teams) {
+  const count = new Map();
+  for (const i of issues) {
+    if (i.done || !i.assigneeId) continue;
+    for (const t of teams.get(i.assigneeId) || []) count.set(t, (count.get(t) || 0) + 1);
+  }
+  return [...count].map(([team, open]) => ({ team, open })).sort((a, b) => b.open - a.open || a.team.localeCompare(b.team));
+}
+
+/** Names the teams to talk to on each finding, and the teams that handled each component's past bugs. */
+export function addOwners(signals, issues, memory, teams) {
+  const assignee = new Map(issues.map((i) => [i.key, i.assigneeId]));
+  for (const s of signals) {
+    if (s.severity !== 'stop' && s.severity !== 'risk') continue;
+    const ids = s.id === 'memory' ? s.historyAssignees || [] : s.evidence.map((k) => assignee.get(k)).filter(Boolean);
+    const owners = teamsFor(ids, teams);
+    if (owners.length) s.owners = owners;
+  }
+  for (const m of memory || []) {
+    const owners = teamsFor(m.releases.flatMap((r) => r.bugs.map((b) => b.assigneeId)).filter(Boolean), teams);
+    if (owners.length) m.teams = owners;
+  }
 }
 
 // ------------------------------------------------------------------ verdict
@@ -272,8 +334,9 @@ export function fingerprint(signals) {
  * issues: normalized issues (see normalize.js)
  * history: past releases with the bugs that followed them
  * dev: development information from Jira (see checkCode), or null
+ * teams: Map of accountId -> [team name] from Teamwork Graph, or null when not available
  */
-export function assessRelease({ release, issues, history = [], dev = null, now = Date.now(), options = {} }) {
+export function assessRelease({ release, issues, history = [], dev = null, teams = null, now = Date.now(), options = {} }) {
   const o = { ...DEFAULTS, ...options };
   // The release's own work is judged by the other checks; do not also count it as history.
   const own = new Set(issues.map((i) => i.key));
@@ -295,6 +358,7 @@ export function assessRelease({ release, issues, history = [], dev = null, now =
   const order = { stop: 0, risk: 1, info: 2, ok: 3 };
   signals.sort((a, b) => order[a.severity] - order[b.severity] || b.points - a.points);
   const done = issues.filter((i) => i.done).length;
+  if (teams) addOwners(signals, issues, mem.memory, teams);
   return {
     release: { id: release.id, name: release.name, releaseDate: release.releaseDate || null, released: !!release.released },
     score,
@@ -302,6 +366,7 @@ export function assessRelease({ release, issues, history = [], dev = null, now =
     signals,
     memory: mem.memory,
     stats: { total: issues.length, done, open: issues.length - done },
+    teams: teams ? openWorkByTeam(issues, teams) : null,
     fingerprint: fingerprint(signals),
     checkedAt: new Date(now).toISOString(),
   };

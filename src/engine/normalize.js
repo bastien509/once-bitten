@@ -11,6 +11,20 @@ export function checkProjectKey(key) {
 
 const isDone = (status) => status?.statusCategory?.key === 'done';
 
+/**
+ * The parts of the product an issue touches: its components, or its labels when the team does not
+ * use components. Release memory groups past bugs by these.
+ */
+export function areasOf(fields) {
+  const comps = (fields?.components || []).map((c) => c.name).filter(Boolean);
+  return comps.length ? comps : (fields?.labels || []).filter(Boolean);
+}
+
+/** Issue types that count as bugs for release memory: Bug, Defect and the like. */
+export function bugTypeNames(issueTypes) {
+  return [...new Set((issueTypes || []).map((t) => t.name).filter((n) => /\b(bug|defect)s?\b/i.test(n || '')))];
+}
+
 /** True when a link means "this issue is blocked by the other one". */
 function isBlockedByLink(link) {
   if (!link?.inwardIssue) return false;
@@ -47,7 +61,7 @@ export function normalizeIssue(raw, { versionId = null, doneStatusIds = new Set(
     priority: f.priority?.name || '',
     assigneeId: f.assignee?.accountId || null,
     assigneeName: f.assignee?.displayName || null,
-    components: (f.components || []).map((c) => c.name).filter(Boolean),
+    components: areasOf(f),
     created: Number.isFinite(created) ? created : null,
     addedAt,
     reopenCount,

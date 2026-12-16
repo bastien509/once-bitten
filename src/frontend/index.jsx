@@ -5,6 +5,7 @@ import ForgeReconciler, {
   ProgressBar, LineChart, HorizontalBarChart, EmptyState, Tag, TagGroup, xcss, useProductContext, ErrorMessage, HelperMessage,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { SCORING_RULES, VERDICT_BANDS } from '../engine/rules.js';
 
 // ------------------------------------------------------------------ helpers
 
@@ -66,7 +67,16 @@ const VerdictLozenge = ({ verdict, large }) => {
   return <Lozenge appearance={v.appearance} isBold maxWidth={large ? 240 : 160}>{v.text}</Lozenge>;
 };
 
-const IssueLink = ({ k, siteUrl }) => <Link href={`${siteUrl || ''}/browse/${k}`} openNewTab>{k}</Link>;
+// siteUrl null means sample data: show the key without a link.
+const IssueLink = ({ k, siteUrl }) => (siteUrl === null ? <Text>{k}</Text> : <Link href={`${siteUrl || ''}/browse/${k}`} openNewTab>{k}</Link>);
+
+const teamLine = (teams, max = 3) => teams.slice(0, max).map((t) => `${t.team} (${t.open})`).join(' · ') + (teams.length > max ? ` and ${teams.length - max} more` : '');
+
+const SampleBanner = () => (
+  <SectionMessage appearance="discovery" title="Sample data">
+    <Text>This project has no upcoming releases yet, so this is a sample release scored by the real engine. Create a release in Jira and Once Bitten checks your own work.</Text>
+  </SectionMessage>
+);
 
 const cardStyle = xcss({
   padding: 'space.200',
@@ -81,13 +91,14 @@ const scoreBox = xcss({ minWidth: '140px' });
 
 // ------------------------------------------------------------------ list of releases
 
-function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
+function ReleaseList({ data, onOpen, onRefresh, refreshing, onSample }) {
   if (!data.releases.length) {
     return (
       <EmptyState
         header="No upcoming releases"
-        description="Once Bitten checks the fix versions in this project that are not released yet. Create a release in Jira, add the work you plan to ship, then come back here."
-        primaryAction={<Button appearance="primary" onClick={onRefresh} isDisabled={refreshing}>Check again</Button>}
+        description="Once Bitten checks the fix versions in this project that are not released yet. Create a release in Jira, add the work you plan to ship, then come back here. Want to see what a check looks like first? Open the sample."
+        primaryAction={<Button appearance="primary" onClick={onSample}>See a sample check</Button>}
+        secondaryAction={<Button onClick={onRefresh} isDisabled={refreshing}>Check again</Button>}
       />
     );
   }
@@ -98,6 +109,7 @@ function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
       { key: 'verdict', content: 'Verdict' },
       { key: 'score', content: 'Score', isSortable: true },
       { key: 'reason', content: 'Top reason' },
+      ...(data.teamsAvailable ? [{ key: 'teams', content: 'Teams on open work' }] : []),
       { key: 'open', content: '' },
     ],
   };
@@ -111,6 +123,7 @@ function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
         { key: 'v', content: <VerdictLozenge verdict={r.effectiveVerdict} /> },
         { key: r.score, content: <Text>{r.score} / 100</Text> },
         { key: 'r', content: top ? top.title : 'All checks passed' },
+        ...(data.teamsAvailable ? [{ key: 't', content: r.teams?.length ? teamLine(r.teams, 2) : '—' }] : []),
         { key: 'o', content: <Button onClick={() => onOpen(r.release.id)}>Open check</Button> },
       ],
     };
@@ -118,6 +131,7 @@ function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
   const holds = data.releases.filter((r) => r.effectiveVerdict === 'HOLD').length;
   return (
     <Stack space="space.200">
+      {data.sample ? <SampleBanner /> : null}
       <Inline space="space.100" alignBlock="center" spread="space-between">
         <Text>
           {data.releases.length} upcoming {data.releases.length === 1 ? 'release' : 'releases'}
@@ -126,6 +140,7 @@ function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
         <Button onClick={onRefresh} isDisabled={refreshing}>{refreshing ? 'Checking…' : 'Check again'}</Button>
       </Inline>
       <DynamicTable head={head} rows={rows} />
+      {data.teamsAvailable && !data.sample ? <Text size="small" color="color.text.subtlest">Teams come from Teamwork Graph: the Atlassian teams of the people holding the open work.</Text> : null}
       {data.more ? <HelperMessage>{data.more} more upcoming releases are not shown. Once Bitten checks the next 6.</HelperMessage> : null}
     </Stack>
   );
@@ -134,6 +149,7 @@ function ReleaseList({ data, onOpen, onRefresh, refreshing }) {
 // ------------------------------------------------------------------ one release
 
 function SignalRow({ s, siteUrl }) {
+  const fromGraph = siteUrl === null ? '' : ' (from Teamwork Graph)';
   const sev = SEVERITY_UI[s.severity];
   return (
     <Box xcss={cardStyle}>
@@ -156,6 +172,7 @@ function SignalRow({ s, siteUrl }) {
           </Inline>
         ) : null}
         {s.action && s.severity !== 'ok' ? <Text><Strong>Next step:</Strong> {s.action}</Text> : null}
+        {s.owners?.length ? <Text><Strong>Talk to:</Strong> {s.owners.join(', ')}{fromGraph}</Text> : null}
       </Stack>
     </Box>
   );
@@ -201,13 +218,15 @@ function CheckSummary({ signals }) {
 }
 
 function Memory({ memory, siteUrl }) {
+  const teamsHead = siteUrl === null ? 'Handled by' : 'Handled by (Teamwork Graph)';
   const rows = memory.filter((m) => m.releases.length);
+  const withTeams = rows.some((m) => m.teams?.length);
   if (!rows.length) {
     return <Text>None of the components in this release shipped in the last few releases, so there is no history to compare yet.</Text>;
   }
   return (
     <DynamicTable
-      head={{ cells: [{ key: 'c', content: 'Component' }, { key: 'r', content: 'Past releases' }, { key: 'b', content: 'Bugs filed within 14 days after' }] }}
+      head={{ cells: [{ key: 'c', content: 'Component or label' }, { key: 'r', content: 'Past releases' }, { key: 'b', content: 'Bugs filed within 14 days after' }, ...(withTeams ? [{ key: 't', content: teamsHead }] : [])] }}
       rows={rows.map((m) => ({
         key: m.component,
         cells: [
@@ -217,11 +236,12 @@ function Memory({ memory, siteUrl }) {
             key: 'b',
             content: m.bugCount ? (
               <Inline space="space.100" shouldWrap>
-                <Lozenge appearance={m.bugCount >= 2 ? 'moved' : 'default'}>{m.bugCount} {m.bugCount === 1 ? 'bug' : 'bugs'}</Lozenge>
+                <Lozenge appearance={m.hot ? 'moved' : 'default'}>{m.bugCount} {m.bugCount === 1 ? 'bug' : 'bugs'}</Lozenge>
                 {m.releases.flatMap((r) => r.bugs).slice(0, 8).map((b) => <IssueLink key={b.key} k={b.key} siteUrl={siteUrl} />)}
               </Inline>
             ) : <Lozenge appearance="success">No bugs</Lozenge>,
           },
+          ...(withTeams ? [{ key: 't', content: m.teams?.join(', ') || '—' }] : []),
         ],
       }))}
     />
@@ -274,7 +294,8 @@ function DecisionModal({ kind, onClose, onSubmit }) {
   );
 }
 
-function ReleaseDetail({ versionId, onBack, siteUrl }) {
+function ReleaseDetail({ versionId, onBack, siteUrl: site, sample }) {
+  const siteUrl = sample ? null : site;
   const [r, setR] = useState(null);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState(null);
@@ -283,11 +304,11 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setR(await call('getRelease', { versionId }));
+      setR(await call(sample ? 'sampleRelease' : 'getRelease', { versionId }));
     } catch (e) {
       setError(e.message);
     }
-  }, [versionId]);
+  }, [versionId, sample]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -332,6 +353,7 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
         <Button appearance="subtle" onClick={onBack}>← All releases</Button>
         <Button onClick={() => { setR(null); load(); }}>Check again</Button>
       </Inline>
+      {sample ? <SampleBanner /> : null}
 
       <Box xcss={cardStyle}>
         <Inline space="space.400" alignBlock="center" shouldWrap>
@@ -352,6 +374,7 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
               <ProgressBar value={r.stats.total ? r.stats.done / r.stats.total : 0} appearance={r.stats.open ? 'default' : 'success'} ariaLabel="Work done" />
             </Box>
             <CheckSummary signals={r.signals} />
+            {r.teams?.length ? <Text><Strong>Open work held by:</Strong> {teamLine(r.teams)}{sample ? '' : ' · from Teamwork Graph'}</Text> : null}
           </Stack>
         </Inline>
       </Box>
@@ -369,10 +392,12 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
 
       {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
 
+      {sample ? null : (
       <Inline space="space.100">
         {r.verdict !== 'GO' && (!d || d.stale || d.kind !== 'accept') ? <Button appearance="warning" onClick={() => setModal('accept')}>Accept risk…</Button> : null}
         {!d || d.stale || d.kind !== 'hold' ? <Button appearance="subtle" onClick={() => setModal('hold')}>Hold release…</Button> : null}
       </Inline>
+      )}
 
       <Breakdown signals={r.signals} />
 
@@ -385,6 +410,7 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
         <Heading size="medium">Release memory</Heading>
         <Text>What happened after past releases that touched the same parts of the product.</Text>
         <Memory memory={r.memory} siteUrl={siteUrl} />
+        {r.historyTruncated ? <HelperMessage>This project has many bugs, so release memory used the first 500 bugs after these releases.</HelperMessage> : null}
       </Stack>
 
       <Stack space="space.150">
@@ -399,12 +425,13 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
         </Stack>
       ) : null}
 
+      {sample ? null : (
       <Stack space="space.150">
         <Heading size="medium">Decision log</Heading>
         {r.log?.length ? (
           <DynamicTable
             head={{ cells: [{ key: 'w', content: 'When' }, { key: 'a', content: 'Decision' }, { key: 'b', content: 'By' }, { key: 's', content: 'Score then' }, { key: 'r', content: 'Reason' }] }}
-            rows={r.log.map((e, i) => ({
+            rows={r.log.slice(0, 6).map((e, i) => ({
               key: `${e.at}-${i}`,
               cells: [
                 { key: 'w', content: when(e.at) },
@@ -416,12 +443,26 @@ function ReleaseDetail({ versionId, onBack, siteUrl }) {
             }))}
           />
         ) : <Text>No decisions yet. When someone accepts a risk or holds the release, it is recorded here with their reason.</Text>}
+        {r.log?.length > 6 ? <HelperMessage>Showing the latest 6 of {r.log.length} entries.</HelperMessage> : null}
+      </Stack>
+      )}
+
+      <Stack space="space.150">
+        <Heading size="medium">How the score works</Heading>
+        <Text>Every release starts at 100 and each check takes off fixed points. {VERDICT_BANDS}</Text>
+        <DynamicTable
+          head={{ cells: [{ key: 'c', content: 'Check' }, { key: 'r', content: 'Points taken off' }, { key: 'n', content: 'This release' }] }}
+          rows={SCORING_RULES.map((x) => {
+            const sig = r.signals.find((sg) => (CHECK_NAME[sg.id] || sg.id) === x.check);
+            return { key: x.check, cells: [{ key: 'c', content: <Strong>{x.check}</Strong> }, { key: 'r', content: x.rule }, { key: 'n', content: sig?.points ? `−${sig.points}` : '0' }] };
+          })}
+        />
       </Stack>
 
       <Stack space="space.100">
         <Heading size="small">Work in this release</Heading>
         <TagGroup>
-          {(r.issues || []).slice(0, 40).map((i) => <Tag key={i.key} text={`${i.key} · ${i.statusName}`} color={i.done ? 'green' : 'standard'} href={`${siteUrl || ''}/browse/${i.key}`} />)}
+          {(r.issues || []).slice(0, 40).map((i) => <Tag key={i.key} text={`${i.key} · ${i.statusName}`} color={i.done ? 'green' : 'standard'} {...(siteUrl === null ? {} : { href: `${siteUrl || ''}/browse/${i.key}` })} />)}
         </TagGroup>
       </Stack>
 
@@ -442,12 +483,24 @@ function App() {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState(null);
+  const [sample, setSample] = useState(false);
+
+  const showSample = useCallback(async () => {
+    setError(null);
+    try {
+      setData(await call('sampleReleases'));
+      setSample(true);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setRefreshing(true);
     setError(null);
     try {
       setData(await call('listReleases'));
+      setSample(false);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -463,7 +516,7 @@ function App() {
         <Text>Release memory for {projectName || 'this project'}: what broke after past releases, and whether the next one is safe to ship. Go, Caution or Hold, with the evidence behind it.</Text>
       </Stack>
       {open ? (
-        <ReleaseDetail versionId={open} siteUrl={siteUrl} onBack={() => { setOpen(null); load(); }} />
+        <ReleaseDetail versionId={open} siteUrl={siteUrl} sample={sample} onBack={() => { setOpen(null); if (!sample) load(); }} />
       ) : error ? (
         <SectionMessage appearance="error" title="Once Bitten could not load the releases">
           <Text>{error}</Text>
@@ -472,7 +525,7 @@ function App() {
       ) : !data ? (
         <Inline space="space.100" alignBlock="center"><Spinner label="Loading releases" /><Text>Checking upcoming releases…</Text></Inline>
       ) : (
-        <ReleaseList data={data} onOpen={setOpen} onRefresh={load} refreshing={refreshing} />
+        <ReleaseList data={data} onOpen={setOpen} onRefresh={load} refreshing={refreshing} onSample={showSample} />
       )}
     </Stack>
   );

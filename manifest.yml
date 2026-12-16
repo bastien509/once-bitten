@@ -108,7 +108,13 @@ modules:
         - get-release-readiness
         - explain-component-history
         - record-release-decision
+  scheduledTrigger:
+    - key: daily-score-snapshot
+      function: dailySnapshot
+      interval: day
   function:
+    - key: dailySnapshot
+      handler: index.dailySnapshot
     - key: resolver
       handler: index.handler
     - key: listReleasesTool
