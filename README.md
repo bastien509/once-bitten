@@ -42,9 +42,13 @@ Built on Atlassian Forge for Codegeist 2026.
 
 Teams can **accept a risk** or **hold a release**, with a written reason. Once Bitten records who decided, when and at what score, along with a fingerprint of the findings at that moment. If the facts change after the decision (a new blocker, more late work, a pull request reopened), the fingerprint no longer matches: the decision is marked out of date and the verdict goes back to what the evidence says.
 
+![A team decision to accept the risk, marked out of date after a new critical bug joined the release: the verdict is back to Hold](docs/img/decision-out-of-date.png)
+
 ## Ask Rovo in Jira
 
 Once Bitten adds a **Rovo agent**. In Rovo chat, ask "Is release v2.4 safe to ship?" and it answers with the verdict, the score and every reason, using the same checks as the Once Bitten page. It can explain a component's history and, when someone asks it to, record an accept-risk or hold decision with their reason.
+
+![The Once Bitten Rovo agent answering whether release v2.4 is safe to ship, next to the release page](docs/img/rovo-agent.png)
 
 ## Ask from your coding agent (Atlassian MCP)
 
